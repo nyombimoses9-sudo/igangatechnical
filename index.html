@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generator Load Manager</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+@property --v{syntax:'<number>';inherits:false;initial-value:0}
+:root{--navy:#0b3b78;--navy2:#0f6bb5;--amber:#1fbf75;--bg:#eaf0f9;--card:rgba(255,255,255,.88);--solid:#fff;--line:#d3deee;--tx:#14213a;--mu:#5a6b85;--ok:#14a36b;--wn:#ee7f1d;--bd:#d6453f;--chart:#1565c0;--track:#e1e8f3;--sh:0 8px 26px rgba(10,42,92,.10)}
+[data-theme=dark]{--bg:#091324;--card:rgba(20,34,58,.88);--solid:#14223a;--line:#243654;--tx:#e8eef9;--mu:#93a5c4;--ok:#2fd69a;--wn:#ff9a3c;--bd:#ff6b66;--chart:#5eb0ff;--track:#1b2c48;--sh:0 8px 26px rgba(0,0,0,.4)}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{margin:0;color:var(--tx);font:15px/1.5 "Segoe UI",system-ui,sans-serif;background:radial-gradient(900px 420px at 90% -8%,rgba(31,191,117,.16),transparent),radial-gradient(900px 520px at -10% 0,rgba(18,61,130,.28),transparent),var(--bg);background-attachment:fixed}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(100deg,var(--navy),var(--navy2));color:#fff;border-bottom:4px solid var(--amber);box-shadow:0 4px 18px rgba(0,0,0,.25)}
+.hin{max-width:1040px;margin:0 auto;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+header h1{margin:0;font-size:19px}header small{display:block;color:#b9c8e6;font-size:12px}
+.pill{font-size:12px;padding:3px 10px;border-radius:12px;background:rgba(255,255,255,.14);color:#dbe5f7;margin-left:4px;display:inline-block}
+.pill.on{background:var(--ok);color:#fff}.pill.off{background:var(--bd);color:#fff}
+nav{max-width:1040px;margin:0 auto;padding:0 10px 8px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+nav a{color:#dbe5f7;text-decoration:none;font-size:13px;font-weight:600;padding:5px 12px;border-radius:14px;white-space:nowrap;background:rgba(255,255,255,.08)}
+nav a:hover{background:var(--amber);color:#032b18}
+.th{background:rgba(255,255,255,.14);color:#fff;border:0;padding:5px 11px;border-radius:14px;font-size:13px}
+main{max-width:1040px;margin:0 auto;padding:16px 14px 40px}
+.ban{padding:14px;border-radius:14px;font-weight:800;font-size:clamp(18px,4vw,24px);letter-spacing:1.5px;text-align:center;background:linear-gradient(100deg,#0f9d68,#18c082);color:#fff;box-shadow:var(--sh)}
+.ban.s1{background:linear-gradient(100deg,#ee7f1d,#f5a05a);color:#2e1500}.ban.s2{background:linear-gradient(100deg,#c92a27,#ef5350);animation:pulse 1s infinite}.ban.off{background:#8795ab}
+@keyframes pulse{50%{box-shadow:0 0 0 8px rgba(214,51,47,.25)}}@keyframes up{from{opacity:0;transform:translateY(10px)}}
+h2{font-size:13px;letter-spacing:1.6px;text-transform:uppercase;color:var(--navy);margin:28px 0 10px;display:flex;align-items:center;gap:10px}
+[data-theme=dark] h2{color:var(--amber)}h2:before{content:"";width:5px;height:16px;border-radius:3px;background:var(--amber)}h2:after{content:"";flex:1;height:1px;background:var(--line)}
+.card{background:var(--card);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--sh);animation:up .5s both;transition:transform .2s,box-shadow .2s}
+.card:hover{transform:translateY(-2px)}
+.g2{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
+.g4{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.lbl{font-size:11.5px;color:var(--mu);text-transform:uppercase;letter-spacing:.9px;font-weight:600}
+.big{font-size:clamp(48px,11vw,68px);font-weight:800;line-height:1.05;color:var(--navy);font-variant-numeric:tabular-nums}
+[data-theme=dark] .big,[data-theme=dark] .val{color:#fff}
+.big small,.val small{font-size:.38em;color:var(--mu);margin-left:5px;font-weight:600}
+.val{font-size:28px;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
+.sub{font-size:13px;color:var(--mu)}
+.rings{display:flex;justify-content:space-around;gap:10px;flex-wrap:wrap;align-items:center}
+.rg1{text-align:center}.rg1 .lbl{margin-top:8px}
+.ring{--v:0;--c:var(--ok);width:104px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--v)*1%),var(--track) 0);transition:--v .8s,background .4s}
+.ring:before{content:"";grid-area:1/1;width:76%;height:76%;border-radius:50%;background:var(--solid)}
+.ring b{grid-area:1/1;z-index:1;font-size:19px;color:var(--tx)}
+.bar{position:relative;height:16px;background:var(--track);border-radius:8px;margin:12px 0 6px;overflow:hidden}
+.fill{height:100%;width:0;background:var(--ok);transition:width .6s,background .3s;border-radius:8px}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:12px;background:var(--track);color:var(--mu)}
+.chip.g{background:rgba(20,163,107,.16);color:var(--ok)}.chip.r{background:rgba(214,51,47,.16);color:var(--bd)}.chip.o{background:rgba(238,127,29,.18);color:var(--wn)}
+.rl{text-align:center}.rl .nm{font-size:22px;font-weight:800;color:var(--navy)}[data-theme=dark] .rl .nm{color:#fff}
+.rl.on{box-shadow:0 0 0 2px var(--ok),0 0 22px rgba(20,163,107,.35)}
+button{font:inherit;font-weight:700;padding:9px 15px;border-radius:10px;border:1px solid var(--line);background:var(--solid);color:var(--navy);cursor:pointer;transition:.15s}
+[data-theme=dark] button{color:var(--tx)}button:hover{transform:translateY(-1px);border-color:var(--amber)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+button.p{background:linear-gradient(100deg,var(--navy),var(--navy2));border:0;color:#fff}button.a{background:var(--amber);border:0;color:#032b18}button.d{border-color:var(--bd);color:var(--bd)}
+button.sw{width:100%;margin-top:8px}button.sw.on{background:var(--ok);border:0;color:#fff}
+button.rg.on,button.sr.on{background:var(--navy);color:#fff;border-color:var(--navy)}[data-theme=dark] button.rg.on,[data-theme=dark] button.sr.on{background:var(--amber);color:#032b18}
+input[type=text],input[type=password],input[type=number],input[type=datetime-local],select{font:inherit;padding:9px;border-radius:9px;border:1px solid var(--line);background:var(--solid);color:var(--tx);width:100%}
+.f{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.f label{display:block;font-size:12px;color:var(--mu);flex:1;min-width:150px}
+.tank{display:flex;gap:6px;align-items:flex-end;height:64px;margin-top:8px}
+.tank i{flex:1;border-radius:5px;background:var(--track);height:34%;transition:.4s}.tank i:nth-child(2){height:67%}.tank i:nth-child(3){height:100%}.tank i.on{background:var(--ok)}
+canvas{width:100%;height:clamp(280px,48vw,380px);display:block}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--mu);margin-top:8px}.legend b{display:inline-block;width:16px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.tw{max-height:430px;overflow:auto;border:1px solid var(--line);border-radius:12px;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+th{position:sticky;top:0;background:var(--navy);color:#fff;text-align:right;padding:8px 10px;font-weight:600}th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}
+td{padding:6px 10px;text-align:right;border-top:1px solid var(--line)}tbody tr:hover{background:rgba(31,191,117,.13)}
+tr.warn td{background:rgba(238,127,29,.14)}tr.bad td{background:rgba(214,51,47,.14)}
+.dt{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--track)}.dt.on{background:var(--ok);box-shadow:0 0 7px var(--ok)}
+#log{font:12px/1.55 Consolas,monospace;max-height:230px;overflow:auto;white-space:pre-wrap}
+#rmsg{font-size:13px;color:var(--mu);margin-top:10px;min-height:18px}
+#login{position:fixed;inset:0;background:linear-gradient(150deg,var(--navy),var(--navy2));display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+#login form{background:var(--solid);border-radius:16px;padding:26px;width:100%;max-width:360px;display:grid;gap:12px;border-top:5px solid var(--amber);box-shadow:0 20px 50px rgba(0,0,0,.4)}
+#login h1{margin:0;font-size:20px;color:var(--navy)}#login label{font-size:12px;color:var(--mu)}#err{color:var(--bd);font-size:13px;min-height:18px}
+@media(max-width:560px){.ring{width:92px}.card{padding:13px}.hin{padding:8px 10px}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-bottom:10px}
+.stats div{background:var(--track);border-radius:12px;padding:7px 12px}.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+footer{background:linear-gradient(100deg,var(--navy),var(--navy2));color:#cbd8f1;text-align:center;padding:20px 14px;border-top:4px solid var(--amber);font-size:13px}
+footer b{color:#fff;letter-spacing:.3px}
+</style></head><body>
+
+<div id="login"><form onsubmit="go(event)">
+ <h1>Generator Load Manager</h1>
+ <label>Username<input type="text" id="u" value="genload_web" autocomplete="username"></label>
+ <label>Password<input type="password" id="pw" autocomplete="current-password"></label>
+ <button class="p" type="submit">Sign in</button><div id="err"></div>
+</form></div>
+
+<header><div class="hin">
+ <div><h1>&#9889; Generator Load Manager</h1><small>Load shedding and fuel monitoring</small></div>
+ <div><span class="pill" id="cLink">Broker</span><span class="pill" id="cDev">Device</span><span class="pill" id="cAge">no data</span> <button class="th" onclick="theme()" title="Light or dark">&#9788; / &#9790;</button></div>
+</div>
+<nav><a href="#live">Live</a><a href="#hist">History</a><a href="#readlog">Readings log</a><a href="#rel">Relays</a><a href="#fuel">Fuel</a><a href="#rep">Reports</a><a href="#set">Settings</a></nav></header>
+
+<main>
+ <div class="ban off" id="ban">WAITING FOR DEVICE</div>
+
+ <h2 id="live">Live readings</h2>
+ <div class="g2">
+  <div class="card"><div class="lbl">Power drawn</div><div class="big"><span id="p">--</span><small>W</small></div>
+   <div class="sub" id="src"></div><div class="sub" id="lim" style="margin-top:6px">--</div></div>
+  <div class="card"><div class="rings">
+   <div class="rg1"><div class="ring" id="rLoad"><b><span id="ld">--</span>%</b></div><div class="lbl">Generator load</div></div>
+   <div class="rg1"><div class="ring" id="rVolt"><b id="rv">--</b></div><div class="lbl">Voltage</div></div>
+   <div class="rg1"><div class="ring" id="rFuel"><b id="rf">--</b></div><div class="lbl">Fuel level</div></div>
+  </div></div>
+ </div>
+ <div class="g4" style="margin-top:14px">
+  <div class="card"><div class="lbl">Voltage</div><div class="val"><span id="v">--</span><small>V</small></div></div>
+  <div class="card"><div class="lbl">Current</div><div class="val"><span id="i">--</span><small>A</small></div></div>
+  <div class="card"><div class="lbl">Frequency</div><div class="val"><span id="f">--</span><small>Hz</small></div></div>
+  <div class="card"><div class="lbl">Power factor</div><div class="val" id="pf">--</div></div>
+ </div>
+
+ <h2 id="hist">Load history</h2>
+ <div class="card">
+  <div class="f" style="margin-bottom:10px">
+   <button class="sr on" data-s="p" onclick="setSer(this)">&#9889; Power</button>
+   <button class="sr" data-s="l" onclick="setSer(this)">Load %</button>
+   <button class="sr" data-s="v" onclick="setSer(this)">Voltage</button>
+   <button class="sr" data-s="i" onclick="setSer(this)">Current</button>
+   <span style="flex:1"></span>
+   <span class="lbl" style="align-self:center">Last</span>
+   <button class="rg on" data-w="300000" onclick="setWin(this)">5 min</button>
+   <button class="rg" data-w="900000" onclick="setWin(this)">15 min</button>
+   <button class="rg" data-w="1800000" onclick="setWin(this)">30 min</button>
+   <button class="rg" data-w="3600000" onclick="setWin(this)">1 hour</button>
+  </div>
+  <div class="stats"><div><span class="lbl">Now</span><b id="sNow">--</b></div><div><span class="lbl">Minimum</span><b id="sMin">--</b></div><div><span class="lbl">Average</span><b id="sAvg">--</b></div><div><span class="lbl">Maximum</span><b id="sMax">--</b></div></div>
+  <div id="ctitle" style="font-weight:700;margin-bottom:4px"></div><canvas id="ch"></canvas>
+  <div class="legend"><span><b style="background:var(--chart)"></b>Reading</span><span><b style="background:var(--bd)"></b>Beyond the limit</span><span><b style="background:var(--ok)"></b>Safe limits (voltage view)</span><span>&#9650; marks a status change. Move over the graph for details. History builds while this page is open.</span></div>
+ </div>
+
+ <h2 id="readlog">Readings log</h2>
+ <div class="card">
+  <div class="f">
+   <label>One line every<select id="lint" onchange="logEvery=+this.value"><option value="3000">Every reading (3 s)</option><option value="10000" selected>10 seconds</option><option value="30000">30 seconds</option><option value="60000">1 minute</option><option value="300000">5 minutes</option></select></label>
+   <button id="lpause" onclick="logPaused=!logPaused;this.textContent=logPaused?'Resume':'Pause'">Pause</button>
+   <button onclick="clearLog()">Clear</button>
+   <button class="a" onclick="logCsv()">&#11015; Download CSV</button>
+  </div>
+  <div class="sub" style="margin-top:8px"><span id="lcount">0 lines</span> &middot; newest first &middot; each line holds the voltage, current, power, load, energy, fuel and relay states at that moment</div>
+  <div class="tw"><table><thead><tr><th>Time</th><th>Status</th><th>V</th><th>A</th><th>W</th><th>Load %</th><th>kWh</th><th>Fuel</th><th>PR1</th><th>PR2</th><th>PR3</th><th>AUX</th></tr></thead><tbody id="lb"></tbody></table></div>
+ </div>
+
+ <h2 id="rel">Load relays</h2>
+ <div class="g4">
+  <div class="card rl" id="rc0"></div><div class="card rl" id="rc1"></div><div class="card rl" id="rc2"></div><div class="card rl" id="rc3"></div>
+ </div>
+ <div class="f" style="margin-top:10px">
+  <button class="p" onclick="cmd('R a 1')">All on</button>
+  <button class="d" onclick="cmd('R a 0')">All off</button>
+  <button id="bm" onclick="cmd('M '+(muted?0:1))">Mute buzzer</button>
+ </div>
+
+ <h2 id="fuel">Fuel and energy</h2>
+ <div class="g4">
+  <div class="card"><div class="lbl">Tank level</div><div class="val" id="fu">--</div>
+   <div class="tank"><i id="fl0"></i><i id="fl1"></i><i id="fl2"></i></div>
+   <div class="sub" id="fr" style="margin-top:6px"></div></div>
+  <div class="card"><div class="lbl">Energy</div><div class="val"><span id="kwh">--</span><small>kWh</small></div></div>
+  <div class="card"><div class="lbl">Fuel used (est.)</div><div class="val"><span id="used">--</span><small>L</small></div></div>
+  <div class="card"><div class="lbl">Fuel rate (est.)</div><div class="val"><span id="lph">--</span><small>L/h</small></div></div>
+  <div class="card"><div class="lbl">Overload events</div><div class="val" id="ev">--</div></div>
+  <div class="card"><div class="lbl">Voltage min / max</div><div class="val" id="vm">--</div></div>
+  <div class="card"><div class="lbl">Run hours</div><div class="val" id="run">--</div></div>
+  <div class="card"><div class="lbl">Device WiFi</div><div class="val"><span id="rs">--</span><small>dBm</small></div></div>
+ </div>
+
+ <h2>Fuel tank</h2>
+ <div class="card">
+  <div class="f">
+   <label>Tank capacity (litres)<input type="number" id="tank" min="0" step="1" placeholder="e.g. 200"></label>
+   <button class="p" onclick="saveTank()">Save capacity</button>
+  </div>
+  <div class="g4" style="margin-top:14px">
+   <div><div class="lbl">Capacity</div><div class="val"><span id="tk">--</span><small>L</small></div></div>
+   <div><div class="lbl">Fuel used</div><div class="val"><span id="tu">--</span><small>L</small></div></div>
+   <div><div class="lbl">Fuel remaining (est.)</div><div class="val"><span id="tr">--</span><small>L</small></div></div>
+   <div><div class="lbl">Remaining</div><div class="val"><span id="tp">--</span><small>%</small></div></div>
+  </div>
+  <div class="bar"><div class="fill" id="tfill"></div></div>
+  <div class="sub" id="tnote">Enter the tank capacity to see how much fuel is left.</div>
+ </div>
+
+ <h2 id="rep">Generator log report</h2>
+ <div class="card">
+  <div class="f">
+   <label>From<input type="datetime-local" id="rf"></label>
+   <label>To<input type="datetime-local" id="rt"></label>
+  </div>
+  <div class="f" style="margin-top:10px">
+   <button onclick="quick(0)">Today</button><button onclick="quick(1)">Last 24 hours</button><button onclick="quick(7)">Last 7 days</button>
+   <span style="flex:1"></span>
+   <button class="a" onclick="getReport('xlsx')">&#11015; Excel report</button>
+   <button class="p" onclick="getReport('pdf')">&#11015; PDF report</button>
+  </div>
+  <div id="rmsg">Pick the period, then download. The report holds a summary, the 5-minute readings and the event log for that period.</div>
+ </div>
+
+ <h2 id="set">Settings</h2>
+ <div class="card"><div class="f">
+  <label>Capacity (W)<input type="number" id="cap"></label>
+  <label>Overload above (W)<input type="number" id="ovl"></label>
+  <label>Watts per relay (sim)<input type="number" id="rw"></label>
+  <label style="flex:0 0 auto"><input type="checkbox" id="sim"> Simulated load</label>
+  <button class="p" onclick="saveSet()">Send settings</button>
+  <button class="d" onclick="if(confirm('Reset kWh, fuel and event counters?'))cmd('X')">Reset counters</button>
+ </div></div>
+
+ <h2>Recent events</h2>
+ <div class="card"><div id="log" class="sub">No events yet.</div></div>
+</main>
+<footer>&copy; <span id="yr">2026</span> &middot; Designed by <b>Research and Innovation, Nakawa</b>. All rights reserved.</footer>
+
+<script>
+const HOST="d1110fbb.ala.eu-central-1.emqxsl.com", WSS_PORT=8084;
+const T_STATUS="genload/status",T_CMD="genload/cmd",T_ONLINE="genload/online",T_LOGS="genload/logs";
+const $=i=>document.getElementById(i);
+const NAMES=["PR1","PR2","PR3","AUX"],ROLE=["Never shed","Shed 3rd","Shed 2nd","Shed 1st"];
+const WHY=["Active","Off (manual)","Shed: overload","Blocked: no fuel","Fail-safe"],WC=["g","","r","o","o"];
+const RULE=["Empty: all loads OFF","Low: PR1 only","Medium: PR1 + PR2","Full: all loads"];
+let cli=null,muted=0,lastMsg=0,filled=false,last=null,req=[0,0,0,0];
+
+for(let k=0;k<4;k++)$('rc'+k).innerHTML='<div class="nm">'+NAMES[k]+'</div><div class="sub">'+ROLE[k]+'</div><div style="margin:8px 0"><span class="chip" id="rt'+k+'">--</span></div><button class="sw" id="rb'+k+'" onclick="toggle('+k+')">--</button>';
+try{$('u').value=sessionStorage.getItem('gu')||$('u').value;}catch(e){}
+
+/* ---------- connection ---------- */
+function go(e){
+ e.preventDefault();$('err').textContent='';
+ const u=$('u').value.trim(),p=$('pw').value;
+ if(cli)cli.end(true);
+ cli=mqtt.connect('wss://'+HOST+':'+WSS_PORT+'/mqtt',{username:u,password:p,clientId:'web-'+Math.random().toString(16).slice(2,10),reconnectPeriod:3000,connectTimeout:8000,clean:true});
+ cli.on('connect',()=>{
+  $('login').style.display='none';
+  try{sessionStorage.setItem('gu',u);}catch(e){}
+  pill('cLink','Broker connected',1);
+  cli.subscribe([T_STATUS,T_ONLINE,T_LOGS],{qos:0});
+ });
+ cli.on('close',()=>pill('cLink','Broker offline',0));
+ cli.on('error',er=>{
+  const m=String(er&&er.message||er);
+  if($('login').style.display!=='none')$('err').textContent=/not auth|bad user|password/i.test(m)?'Wrong username or password.':'Cannot reach the broker: '+m;
+ });
+ cli.on('message',(t,b)=>{
+  const s=b.toString();
+  if(t===T_ONLINE){pill('cDev',s==='1'?'Device online':'Device offline',s==='1');if(s!=='1')render(null);return;}
+  if(t===T_LOGS){onLogs(s);return;}
+  if(t===T_STATUS){try{lastMsg=Date.now();render(JSON.parse(s));}catch(e){}}
+ });
+}
+function pill(id,t,ok){const e=$(id);e.textContent=t;e.className='pill '+(ok?'on':'off');}
+function cmd(s){if(cli&&cli.connected)cli.publish(T_CMD,s,{qos:1});}
+function toggle(k){cmd('R '+k+' '+(req[k]?0:1));}
+function saveTank(){
+ const t=+$('tank').value;
+ if(!(t>=0&&t<=100000)){alert('Enter the tank capacity in litres (0-100000).');return;}
+ if(!last){alert('Wait until the device is online.');return;}
+ cmd('S '+last.cap+' '+last.ovl+' '+last.rw+' '+(last.sim?1:0)+' '+Math.round(t));
+}
+const BAND=['Empty','Low (about a third or less)','Medium (about a third to two thirds)','Full'];
+function tankView(d){
+ const T=d.tank||0;
+ $('tk').textContent=T||'not set';$('tu').textContent=d.used;
+ if(T>0){
+  const rem=Math.max(0,T-d.used),pc=rem/T*100;
+  $('tr').textContent=rem.toFixed(1);$('tp').textContent=pc.toFixed(0);
+  $('tfill').style.width=pc+'%';$('tfill').style.background=pc<20?'var(--bd)':pc<40?'var(--wn)':'var(--ok)';
+  $('tnote').textContent='Floats show: '+BAND[d.fuel]+'. Remaining = capacity minus estimated fuel used since the last refill; the floats are the real check.';
+ }else{
+  $('tr').textContent='--';$('tp').textContent='--';$('tfill').style.width='0';
+  $('tnote').textContent='Enter the tank capacity to see how much fuel is left. Floats show: '+BAND[d.fuel]+'.';
+ }
+}
+function theme(){const d=document.documentElement,n=d.dataset.theme==='dark'?'light':'dark';d.dataset.theme=n;try{localStorage.setItem('th',n);}catch(e){}draw();}
+function ring(id,pc,c){const e=$(id);e.style.setProperty('--v',pc);e.style.setProperty('--c',c);}
+const LOGS=[];let logEvery=10000,logLast=0,logPaused=false;
+function addLog(d){
+ const now=Date.now();
+ if(logPaused||now-logLast<logEvery-500)return;logLast=now;
+ const r={t:now,st:d.status,v:d.v,i:d.i,p:d.p,l:d.load,k:d.kwh,f:d.fuelTxt,rl:d.relay.slice()};
+ LOGS.unshift(r);if(LOGS.length>1500)LOGS.pop();
+ const tr=document.createElement('tr');tr.className=d.sev==2?'bad':d.sev==1?'warn':'';
+ [hms(now,true),d.status,d.v.toFixed(0),d.i.toFixed(3),d.p.toFixed(1),d.load.toFixed(0),d.kwh,d.fuelTxt].forEach(c=>{const td=document.createElement('td');td.textContent=c;tr.appendChild(td);});
+ r.rl.forEach((on,k)=>{const td=document.createElement('td'),s=document.createElement('i');s.className='dt'+(on?' on':'');s.title=NAMES[k]+(on?' ON':' OFF');td.appendChild(s);tr.appendChild(td);});
+ const tb=$('lb');tb.prepend(tr);while(tb.rows.length>1500)tb.deleteRow(-1);
+ $('lcount').textContent=LOGS.length+' lines';
+}
+function clearLog(){LOGS.length=0;$('lb').innerHTML='';$('lcount').textContent='0 lines';}
+function logCsv(){
+ if(!LOGS.length){alert('No log lines yet.');return;}
+ const body=[...LOGS].reverse().map(r=>[new Date(r.t).toLocaleString().replace(/,/g,''),r.st,r.v,r.i,r.p,r.l,r.k,r.f,...r.rl.map(x=>x?'ON':'OFF')].join(',')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['time,status,voltage_V,current_A,power_W,load_pct,energy_kWh,fuel,PR1,PR2,PR3,AUX\n'+body],{type:'text/csv'}));
+ a.download='GenLoad_live_log.csv';a.click();
+}
+try{document.documentElement.dataset.theme=localStorage.getItem('th')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');}catch(e){}
+function saveSet(){
+ const c=+$('cap').value,o=+$('ovl').value,w=+$('rw').value;
+ if(c<5||c>20000||o<1||o>20000||w<1||w>5000){alert('Capacity 5-20000 W, overload 1-20000 W, relay 1-5000 W.');return;}
+ cmd('S '+c+' '+o+' '+w+' '+($('sim').checked?1:0));
+}
+
+/* ---------- live display ---------- */
+function render(d){
+ const b=$('ban');
+ if(!d){b.textContent='DEVICE OFFLINE';b.className='ban off';return;}
+ last=d;
+ b.textContent=d.status;b.className='ban'+(d.sev==1?' s1':d.sev==2?' s2':'');
+ $('p').textContent=d.p.toFixed(1);$('i').textContent=d.i.toFixed(3);$('v').textContent=d.v.toFixed(0);
+ $('f').textContent=d.f.toFixed(1);$('pf').textContent=d.pf;
+ $('src').textContent=d.sim?'Simulated load (PZEM reads '+d.mw.toFixed(1)+' W)':(d.ok?'Measured by PZEM':'No PZEM data');
+ $('ld').textContent=d.load.toFixed(0);
+ ring('rLoad',Math.min(d.load,100),d.p>d.ovl?'var(--bd)':(d.p>=d.ovl*.8?'var(--wn)':'var(--ok)'));
+ ring('rVolt',Math.max(0,Math.min(100,(d.v-180)/100*100)),d.v<50?'var(--track)':(d.v<207||d.v>253)?'var(--wn)':'var(--ok)');$('rv').textContent=d.v.toFixed(0)+' V';
+ ring('rFuel',[4,34,67,100][d.fuel],['var(--bd)','var(--bd)','var(--wn)','var(--ok)'][d.fuel]);$('rf').textContent=d.fuelTxt;
+ addLog(d);
+ $('lim').textContent='Overload limit '+d.ovl+' W | capacity '+d.cap+' W';
+ req=d.req;
+ for(let k=0;k<4;k++){
+  $('rc'+k).classList.toggle('on',!!d.relay[k]);const t=$('rt'+k);t.textContent=d.relay[k]?'Active':WHY[d.why[k]];t.className='chip '+(d.relay[k]?'g':WC[d.why[k]]);
+  const bt=$('rb'+k);bt.textContent=d.req[k]?'Switch is ON':'Switch is OFF';bt.className='sw'+(d.req[k]?' on':'');
+ }
+ muted=d.mute;$('bm').textContent=d.mute?'Unmute buzzer':'Mute buzzer';
+ $('fu').textContent=d.fuelTxt;$('fr').textContent=d.fault?'Check float wiring':RULE[d.fuel];
+ for(let k=0;k<3;k++)$('fl'+k).className=d.fl[k]?'on':'';
+ $('kwh').textContent=d.kwh;$('used').textContent=d.used;$('lph').textContent=d.lph;
+ $('ev').textContent=d.events;$('vm').textContent=d.vmin+' / '+d.vmax;$('run').textContent=d.run+' h';$('rs').textContent=d.rssi;
+ if(d.log&&d.log.length)$('log').textContent=d.log.join('\n');
+ tankView(d);
+ if(!filled){$('tank').value=d.tank||'';$('cap').value=d.cap;$('ovl').value=d.ovl;$('rw').value=d.rw;$('sim').checked=!!d.sim;filled=true;}
+ PTS.push({t:Date.now(),p:d.p,l:d.load,v:d.v,i:d.i,s:d.status,sv:d.sev});if(PTS.length>1500)PTS.shift();
+ draw();
+}
+setInterval(()=>{
+ const e=$('cAge');
+ if(!lastMsg){e.textContent='no data';e.className='pill';return;}
+ const s=Math.round((Date.now()-lastMsg)/1000);
+ e.textContent=s<2?'live':s+' s ago';e.className='pill '+(s<=10?'on':'off');
+},1000);
+
+/* ---------- load history chart ---------- */
+const PTS=[];let win=300000,hov=null,ser='p';
+const SER={p:['Power','W',1,'Power drawn (W)'],l:['Load','%',0,'Generator load (% of capacity)'],v:['Voltage','V',0,'Voltage (V)'],i:['Current','A',3,'Current (A)']};
+function setWin(b){win=+b.dataset.w;document.querySelectorAll('.rg').forEach(x=>x.classList.toggle('on',x===b));draw();}
+function setSer(b){ser=b.dataset.s;document.querySelectorAll('.sr').forEach(x=>x.classList.toggle('on',x===b));draw();}
+function nice(m){const e=Math.pow(10,Math.floor(Math.log10(m/4))),r=m/4/e;return(r<=1?1:r<=2?2:r<=5?5:10)*e;}
+function hms(t,sec){const d=new Date(t),z=n=>String(n).padStart(2,'0');return z(d.getHours())+':'+z(d.getMinutes())+(sec?':'+z(d.getSeconds()):'');}
+function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath();}
+function draw(){
+ const c=$('ch'),dpr=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;
+ if(!w)return;
+ if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);}
+ const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
+ const cs=getComputedStyle(document.documentElement),g=n=>cs.getPropertyValue(n).trim();
+ const col=g('--chart'),bd=g('--bd'),ok=g('--ok'),wn=g('--wn'),mu=g('--mu'),ln=g('--line'),sol=g('--solid'),tx=g('--tx');
+ const L=76,R=78,T=24,B=58,pw=w-L-R,ph=h-T-B,now=Date.now(),t0=now-win,k=ser,nm=SER[k][0],un=SER[k][1],dg=SER[k][2],yt=SER[k][3],sf=win<=900000;
+ $('ctitle').textContent=yt+' against time of day';
+ const pts=PTS.filter(q=>q.t>=t0-win*.03),inw=pts.filter(q=>q.t>=t0).map(q=>q[k]);
+ let lim=null,band=null,lo=0,hi=1;
+ if(last){if(k==='p')lim=last.ovl;if(k==='l')lim=last.ovl/last.cap*100;if(k==='v')band=[207,253];}
+ const vals=pts.map(q=>q[k]);
+ if(k==='v'){const vv=vals.filter(v=>v>50);lo=Math.floor(Math.min(...vv,200)/10)*10;hi=Math.ceil(Math.max(...vv,260)/10)*10;}
+ else hi=Math.max(lim?lim*1.25:0,...vals,k==='i'?.05:1);
+ const st=nice(hi-lo),top=lo+Math.ceil((hi-lo)/st)*st,X=t=>L+(t-t0)/win*pw,Y=v=>T+ph-(v-lo)/(top-lo)*ph;
+ if(inw.length){const f=v=>v.toFixed(dg)+' '+un;$('sNow').textContent=f(inw[inw.length-1]);$('sMin').textContent=f(Math.min(...inw));$('sMax').textContent=f(Math.max(...inw));$('sAvg').textContent=f(inw.reduce((a,b)=>a+b,0)/inw.length);}
+ x.font='12px Segoe UI,system-ui,sans-serif';x.lineWidth=1;
+ for(let v=lo;v<=top+1e-9;v+=st){const y=Y(v);x.strokeStyle=ln;x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.strokeStyle=mu;x.beginPath();x.moveTo(L-5,y);x.lineTo(L,y);x.stroke();x.fillStyle=mu;x.textAlign='right';x.textBaseline='middle';x.fillText(+v.toFixed(3),L-9,y);}
+ for(let q=0;q<=6;q++){const t=t0+win*q/6,px=X(t);x.strokeStyle=ln;x.beginPath();x.moveTo(px,T);x.lineTo(px,T+ph);x.stroke();x.strokeStyle=mu;x.beginPath();x.moveTo(px,T+ph);x.lineTo(px,T+ph+5);x.stroke();x.fillStyle=mu;x.textAlign='center';x.textBaseline='top';x.fillText(hms(t,sf),px,T+ph+9);}
+ x.strokeStyle=mu;x.lineWidth=1.8;x.beginPath();x.moveTo(L,T);x.lineTo(L,T+ph);x.lineTo(L+pw,T+ph);x.stroke();
+ x.font='600 13px Segoe UI,system-ui,sans-serif';x.fillStyle=tx;
+ x.save();x.translate(16,T+ph/2);x.rotate(-Math.PI/2);x.textAlign='center';x.textBaseline='middle';x.fillText('Y:  '+yt,0,0);x.restore();
+ x.textAlign='center';x.textBaseline='middle';x.fillText('X:  Time of day ('+(sf?'hh:mm:ss':'hh:mm')+')',L+pw/2,h-12);
+ x.font='12px Segoe UI,system-ui,sans-serif';
+ if(pts.length>1){
+  const P=q=>[X(q.t),Y(q[k])],trace=()=>{x.beginPath();pts.forEach((q,i)=>{const a=P(q);if(!i)x.moveTo(a[0],a[1]);else{const b=P(pts[i-1]);x.quadraticCurveTo(b[0],b[1],(a[0]+b[0])/2,(a[1]+b[1])/2);}});const e=P(pts[pts.length-1]);x.lineTo(e[0],e[1]);};
+  const first=P(pts[0]),lastp=P(pts[pts.length-1]);
+  x.save();x.beginPath();x.rect(L,T,pw,ph);x.clip();
+  trace();x.lineTo(lastp[0],T+ph);x.lineTo(first[0],T+ph);x.closePath();
+  const gr=x.createLinearGradient(0,T,0,T+ph);gr.addColorStop(0,col+'40');gr.addColorStop(1,col+'03');x.fillStyle=gr;x.fill();
+  x.lineJoin='round';x.lineCap='round';trace();x.strokeStyle=col;x.lineWidth=2.6;x.stroke();
+  const red=(a,b)=>{x.save();x.beginPath();x.rect(L,a,pw,b-a);x.clip();trace();x.strokeStyle=bd;x.lineWidth=2.8;x.stroke();x.restore();};
+  if(lim!=null)red(T,Y(lim));
+  if(band){red(T,Y(band[1]));red(Y(band[0]),T+ph);}
+  if(inw.length<=150)pts.forEach(q=>{const a=P(q);x.fillStyle=col;x.beginPath();x.arc(a[0],a[1],2.7,0,7);x.fill();x.strokeStyle=sol;x.lineWidth=1;x.stroke();});
+  x.restore();
+ }else{x.fillStyle=mu;x.textAlign='center';x.textBaseline='middle';x.fillText('Waiting for readings...',L+pw/2,T+ph/2);}
+ const dash=(v,cl,txt,above)=>{if(v<lo||v>top)return;x.strokeStyle=cl;x.lineWidth=1.6;x.setLineDash([8,6]);x.beginPath();x.moveTo(L,Y(v));x.lineTo(L+pw,Y(v));x.stroke();x.setLineDash([]);x.fillStyle=cl;x.textAlign='left';x.textBaseline='middle';x.fillText(txt,L+8,Y(v)+(above?-9:10));};
+ if(lim!=null)dash(lim,bd,'Overload limit '+(+lim.toFixed(1))+' '+un,true);
+ if(band){dash(band[1],ok,'Upper safe limit 253 V',true);dash(band[0],ok,'Lower safe limit 207 V',false);}
+ pts.forEach((q,i)=>{if(i&&q.s!==pts[i-1].s&&q.t>=t0){const px=X(q.t),cl=q.sv==2?bd:q.sv==1?wn:ok;x.strokeStyle=cl;x.lineWidth=1.2;x.setLineDash([3,3]);x.beginPath();x.moveTo(px,T);x.lineTo(px,T+ph);x.stroke();x.setLineDash([]);x.fillStyle=cl;x.beginPath();x.moveTo(px-5,T+ph);x.lineTo(px+5,T+ph);x.lineTo(px,T+ph-9);x.fill();}});
+ if(pts.length){
+  const q=pts[pts.length-1],px=X(q.t),py=Y(q[k]),ph2=(now%1400)/1400;
+  x.globalAlpha=(1-ph2)*.55;x.fillStyle=col;x.beginPath();x.arc(px,py,5+ph2*13,0,7);x.fill();x.globalAlpha=1;
+  x.fillStyle=col;x.beginPath();x.arc(px,py,5.5,0,7);x.fill();x.strokeStyle=sol;x.lineWidth=2;x.stroke();
+  const bt=q[k].toFixed(dg)+' '+un,bw=x.measureText(bt).width+16,by=Math.max(T,Math.min(T+ph-22,py-11));
+  x.fillStyle=col;rr(x,L+pw+8,by,bw,22,11);x.fill();x.fillStyle=sol;x.textAlign='left';x.textBaseline='middle';x.fillText(bt,L+pw+16,by+11);
+ }
+ if(hov!==null&&pts.length){
+  let q=pts[0];for(const z of pts)if(Math.abs(X(z.t)-hov)<Math.abs(X(q.t)-hov))q=z;
+  const px=X(q.t),py=Y(q[k]);
+  x.strokeStyle=mu;x.lineWidth=1;x.setLineDash([4,4]);x.beginPath();x.moveTo(px,T);x.lineTo(px,T+ph);x.moveTo(L,py);x.lineTo(L+pw,py);x.stroke();x.setLineDash([]);
+  x.fillStyle=col;x.beginPath();x.arc(px,py,6.5,0,7);x.fill();x.strokeStyle=sol;x.lineWidth=2.5;x.stroke();
+  const ls=['Time: '+hms(q.t,true)+'   '+q.s,nm+': '+q[k].toFixed(dg)+' '+un,q.p.toFixed(1)+' W   '+q.v.toFixed(0)+' V   '+q.i.toFixed(3)+' A   '+q.l.toFixed(0)+'%'];
+  x.font='600 12px Segoe UI,system-ui,sans-serif';
+  const tw=Math.max(...ls.map(s=>x.measureText(s).width))+22,th=ls.length*18+12;
+  let bx=px+14;if(bx+tw>w-6)bx=px-tw-14;const by=Math.max(T+2,Math.min(T+ph-th-2,py-th/2));
+  x.fillStyle='rgba(8,24,48,.95)';rr(x,bx,by,tw,th,10);x.fill();
+  x.textAlign='left';x.textBaseline='middle';ls.forEach((s,i)=>{x.fillStyle=i==1?'#5ff2a8':'#fff';x.fillText(s,bx+11,by+16+i*18);});
+ }
+}
+(function(){const c=$('ch');
+ const mv=e=>{const r=c.getBoundingClientRect(),p=e.touches?e.touches[0]:e;hov=p.clientX-r.left;};
+ c.addEventListener('mousemove',mv);c.addEventListener('touchmove',mv,{passive:true});c.addEventListener('touchstart',mv,{passive:true});
+ c.addEventListener('mouseleave',()=>{hov=null;});c.addEventListener('touchend',()=>{hov=null;});})();
+window.addEventListener('resize',draw);setInterval(draw,100);draw();
+$('yr').textContent=new Date().getFullYear();
+
+/* ---------- log report (PDF / Excel) ---------- */
+let want=null,DROWS=[],EROWS=[],rangeTxt='',rtimer=null;
+const z2=n=>String(n).padStart(2,'0');
+function lt(d){return d.getFullYear()+'-'+z2(d.getMonth()+1)+'-'+z2(d.getDate())+'T'+z2(d.getHours())+':'+z2(d.getMinutes());}
+function quick(n){const e=new Date(),s=new Date();
+ if(n===0)s.setHours(0,0,0,0);else s.setTime(e.getTime()-n*86400000);
+ $('rf').value=lt(s);$('rt').value=lt(e);}
+quick(1);
+function msg(t){$('rmsg').textContent=t;}
+function getReport(fmt){
+ const f=$('rf').value,t=$('rt').value;
+ if(!f||!t){msg('Choose both the start and the end time.');return;}
+ if(f>=t){msg('The end time must be after the start time.');return;}
+ if(!cli||!cli.connected){msg('Not connected to the broker.');return;}
+ if(!lastMsg||Date.now()-lastMsg>15000){msg('The device is offline, so its logs cannot be fetched now.');return;}
+ const a=f.split('T'),b=t.split('T');
+ want=fmt;DROWS=[];EROWS=[];rangeTxt=a[0]+' '+a[1]+' to '+b[0]+' '+b[1];
+ msg('Asking the device for its logs...');
+ cmd('L '+a[0]+' '+a[1]+' '+b[0]+' '+b[1]);
+ clearTimeout(rtimer);rtimer=setTimeout(()=>{if(want){want=null;msg('No reply from the device. Try again.');}},30000);
+}
+function onLogs(s){
+ if(!want)return;
+ const nl=s.indexOf('\n'),tag=s.slice(0,nl),body=s.slice(nl+1);
+ if(tag==='S'){msg('Receiving logs...');return;}
+ if(tag==='D'||tag==='E'){
+  const rows=body.split('\n').filter(r=>r.length).map(r=>r.split(','));
+  if(tag==='D')DROWS.push(...rows);else EROWS.push(...rows);
+  msg('Receiving logs... '+DROWS.length+' readings, '+EROWS.length+' events');return;
+ }
+ if(tag==='Z'){
+  clearTimeout(rtimer);const fmt=want;want=null;
+  if(!DROWS.length&&!EROWS.length){msg('No log entries between those times. Logs are saved every 5 minutes, and only after the device clock has synchronised.');return;}
+  try{build(fmt);msg('Report ready: '+DROWS.length+' readings and '+EROWS.length+' events.');}
+  catch(e){msg('Could not build the report: '+e.message);}
+ }
+}
+function stats(){
+ const n=i=>DROWS.map(r=>parseFloat(r[i])).filter(v=>!isNaN(v));
+ const W=n(5),V=n(2).filter(v=>v>50),KW=n(14),FU=n(15),PCT=n(6);
+ const pos=a=>{let s=0;for(let i=1;i<a.length;i++)if(a[i]>a[i-1])s+=a[i]-a[i-1];return s;};
+ const ov=EROWS.filter(r=>/OVERLOAD/.test(r[2]||'')).length;
+ const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+ return [
+  ['Period',rangeTxt],
+  ['Readings in period',DROWS.length],
+  ['Average power (W)',+avg(W).toFixed(1)],
+  ['Peak power (W)',W.length?Math.max(...W):0],
+  ['Peak generator load (%)',PCT.length?Math.max(...PCT):0],
+  ['Voltage min / max (V)',V.length?Math.min(...V).toFixed(0)+' / '+Math.max(...V).toFixed(0):'-'],
+  ['Energy used (kWh, approx.)',+pos(KW).toFixed(3)],
+  ['Fuel used (L, estimated)',+pos(FU).toFixed(2)],
+  ['Tank capacity (L)',last&&last.tank?last.tank:'not set'],
+  ['Overload events',ov],
+  ['Events logged',EROWS.length],
+  ['Report created',new Date().toLocaleString()]
+ ];
+}
+const DH=['Time','Voltage (V)','Current (A)','Power (W)','Load (%)','PF','Freq (Hz)','Fuel','PR1','PR2','PR3','AUX','Energy (kWh)','Fuel used (L)'];
+function dataRow(r,pdf){
+ const on=v=>v==='1'?'ON':'OFF',num=i=>parseFloat(r[i]);
+ return [r[0],num(2),num(3),num(5),num(6),num(7),num(8),r[9],on(r[10]),on(r[11]),on(r[12]),on(r[13]),num(14),num(15)];
+}
+function build(fmt){
+ const S=stats(),name='GenLoad_Report_'+rangeTxt.replace(/ to /,'_to_').replace(/[: ]/g,'-');
+ if(fmt==='xlsx'){
+  const wb=XLSX.utils.book_new();
+  const s1=XLSX.utils.aoa_to_sheet([['GENERATOR LOG REPORT'],[],...S]);s1['!cols']=[{wch:30},{wch:40}];
+  const s2=XLSX.utils.aoa_to_sheet([DH,...DROWS.map(r=>dataRow(r))]);s2['!cols']=DH.map((h,i)=>({wch:i?13:20}));
+  const s3=XLSX.utils.aoa_to_sheet([['Time','Event'],...EROWS.map(r=>[r[0],(r[2]||'').replace(/;/g,',')])]);s3['!cols']=[{wch:20},{wch:100}];
+  XLSX.utils.book_append_sheet(wb,s1,'Summary');XLSX.utils.book_append_sheet(wb,s2,'Readings');XLSX.utils.book_append_sheet(wb,s3,'Events');
+  XLSX.writeFile(wb,name+'.xlsx');return;
+ }
+ const {jsPDF}=window.jspdf,doc=new jsPDF({orientation:'landscape',unit:'pt',format:'a4'}),W=doc.internal.pageSize.getWidth();
+ doc.setFillColor(11,59,120);doc.rect(0,0,W,58,'F');doc.setFillColor(31,191,117);doc.rect(0,58,W,4,'F');
+ doc.setTextColor(255);doc.setFontSize(18);doc.text('Generator Log Report',28,30);
+ doc.setFontSize(10);doc.text('Period: '+rangeTxt,28,47);
+ doc.setTextColor(21,34,56);
+ doc.autoTable({startY:80,head:[['Summary','']],body:S.slice(1),theme:'grid',styles:{fontSize:9},headStyles:{fillColor:[11,59,120]},columnStyles:{0:{cellWidth:200,fontStyle:'bold'}},tableWidth:420});
+ doc.setFontSize(12);doc.text('Readings (every 5 minutes)',28,doc.lastAutoTable.finalY+26);
+ doc.autoTable({startY:doc.lastAutoTable.finalY+34,head:[DH],body:DROWS.map(r=>dataRow(r)),styles:{fontSize:7,cellPadding:3},headStyles:{fillColor:[11,59,120]},alternateRowStyles:{fillColor:[238,242,248]},margin:{left:28,right:28}});
+ if(EROWS.length){
+  doc.setFontSize(12);let y=doc.lastAutoTable.finalY+26;
+  if(y>520){doc.addPage();y=40;}
+  doc.text('Event log',28,y);
+  doc.autoTable({startY:y+8,head:[['Time','Event']],body:EROWS.map(r=>[r[0],(r[2]||'').replace(/;/g,',')]),styles:{fontSize:8,cellPadding:3},headStyles:{fillColor:[11,59,120]},alternateRowStyles:{fillColor:[238,242,248]},columnStyles:{0:{cellWidth:110}},margin:{left:28,right:28}});
+ }
+ const pc=doc.internal.getNumberOfPages();
+ for(let i=1;i<=pc;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(120);doc.text('Designed by Research and Innovation, Nakawa',28,doc.internal.pageSize.getHeight()-14);doc.text('Page '+i+' of '+pc,W-28,doc.internal.pageSize.getHeight()-14,{align:'right'});}
+ doc.save(name+'.pdf');
+}
+</script></body></html>
