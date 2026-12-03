@@ -210,7 +210,7 @@ footer b{color:#fff;letter-spacing:.3px}
  <h2>Recent events</h2>
  <div class="card"><div id="log" class="sub">No events yet.</div></div>
 </main>
-<footer>&copy; <span id="yr">2026</span> &middot; Designed by <b>Research and Innovation, Nakawa</b>. All rights reserved.</footer>
+<footer>&copy; <span id="yr">2026</span> &middot; Designed by <b>NAMBOZO JOY</b>. All rights reserved.</footer>
 
 <script>
 const HOST="d1110fbb.ala.eu-central-1.emqxsl.com", WSS_PORT=8084;
@@ -502,7 +502,7 @@ function build(fmt){
   doc.autoTable({startY:y+8,head:[['Time','Event']],body:EROWS.map(r=>[r[0],(r[2]||'').replace(/;/g,',')]),styles:{fontSize:8,cellPadding:3},headStyles:{fillColor:[11,59,120]},alternateRowStyles:{fillColor:[238,242,248]},columnStyles:{0:{cellWidth:110}},margin:{left:28,right:28}});
  }
  const pc=doc.internal.getNumberOfPages();
- for(let i=1;i<=pc;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(120);doc.text('Designed by Research and Innovation, Nakawa',28,doc.internal.pageSize.getHeight()-14);doc.text('Page '+i+' of '+pc,W-28,doc.internal.pageSize.getHeight()-14,{align:'right'});}
+ for(let i=1;i<=pc;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(120);doc.text('Designed  by Nambozo Joy, ',28,doc.internal.pageSize.getHeight()-14);doc.text('Page '+i+' of '+pc,W-28,doc.internal.pageSize.getHeight()-14,{align:'right'});}
  doc.save(name+'.pdf');
 }
 </script></body></html>
